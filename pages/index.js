@@ -11,6 +11,12 @@ export default function ServicesDashboard() {
   const [clientsList, setClientsList] = useState([])
   const [cpaDatabase, setCpaDatabase] = useState([])
 
+  // Riga evidenziata tramite clic del mouse
+  const [activeRowId, setActiveRowId] = useState(null)
+
+  // Ricerca per porzione di descrizione su TUTTI i servizi nel DB
+  const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
+
   // Filtro per Cliente selezionato ('ALL' oppure l'ID del cliente)
   const [selectedClientId, setSelectedClientId] = useState('ALL')
   const [showClientMenu, setShowClientMenu] = useState(false)
@@ -127,6 +133,11 @@ export default function ServicesDashboard() {
     }
   }
 
+  // Evidenzia/deseleziona riga al clic
+  function handleToggleActiveRow(serviceId) {
+    setActiveRowId(prev => (prev === serviceId ? null : serviceId))
+  }
+
   // --- GESTIONE NOTE CLIENTE ---
   async function handleSaveClientNote() {
     if (selectedClientId === 'ALL') return
@@ -169,10 +180,11 @@ export default function ServicesDashboard() {
   }
 
   function openEditModal(service) {
+    setActiveRowId(service.id)
     setIsEditMode(true)
     setCurrentServiceId(service.id)
     setClientId(service.clientid)
-    
+
     const matchedClient = clientsList.find(c => c.id === service.clientid)
     setFormClientSearch(matchedClient ? matchedClient.name : '')
     setShowFormClientDropdown(false)
@@ -238,7 +250,7 @@ export default function ServicesDashboard() {
     loadServices()
   }
 
-  const filteredCpaList = cpaDatabase.filter(item => 
+  const filteredCpaList = cpaDatabase.filter(item =>
     item.code.toLowerCase().includes(cpaSearchQuery.toLowerCase()) ||
     item.description.toLowerCase().includes(cpaSearchQuery.toLowerCase())
   )
@@ -256,9 +268,21 @@ export default function ServicesDashboard() {
     client.name.toLowerCase().includes(formClientSearch.toLowerCase())
   )
 
+  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE (SU TUTTO IL DB) ---
+  const trimmedDescSearch = descriptionSearchQuery.trim().toLowerCase()
+  const isExtractingByDescription = trimmedDescSearch.length > 0
+
+  const extractedServices = isExtractingByDescription
+    ? [...servicesList]
+        .filter(s => (s.servicedescription || '').toLowerCase().includes(trimmedDescSearch))
+        .sort((a, b) =>
+          (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
+        )
+    : []
+
   // --- FILTRAGGIO GLOBALE SERVIZI ---
-  let displayedServices = selectedClientId === 'ALL' 
-    ? servicesList 
+  let displayedServices = selectedClientId === 'ALL'
+    ? servicesList
     : servicesList.filter(s => s.clientid === selectedClientId)
 
   if (selectedCpaFilter !== 'ALL') {
@@ -266,15 +290,15 @@ export default function ServicesDashboard() {
   }
 
   // Ordinamento alfabetico per Cliente/Fornitore (thirdpartyname)
-  const sortedServices = [...displayedServices].sort((a, b) => 
+  const sortedServices = [...displayedServices].sort((a, b) =>
     (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
   )
 
   const salesServices = sortedServices.filter(s => !s.isvendor)
   const purchaseServices = sortedServices.filter(s => s.isvendor)
 
-  const currentSelectedClientName = selectedClientId === 'ALL' 
-    ? 'Tutti i Clienti' 
+  const currentSelectedClientName = selectedClientId === 'ALL'
+    ? 'Tutti i Clienti'
     : clientsList.find(c => c.id === selectedClientId)?.name || 'Cliente'
 
   const currentSelectedCpaName = selectedCpaFilter === 'ALL'
@@ -288,13 +312,12 @@ export default function ServicesDashboard() {
         <script src="https://cdn.tailwindcss.com"></script>
       </Head>
 
-      {/* Sfondo stile foglio di calcolo / Excel */}
       <div className="min-h-screen bg-slate-100 text-slate-800 font-sans p-3 sm:p-5">
         <div className="max-w-[98%] mx-auto space-y-4">
-          
-          {/* CONTENITORE FISSO IN ALTO (STICKY) CHE CONTIENE HEADER E NOTE CLIENTE */}
+
+          {/* CONTENITORE FISSO IN ALTO (STICKY) */}
           <div className="sticky top-0 z-40 bg-slate-100 pt-1 pb-2 space-y-3">
-            
+
             {/* Header Principale in stile Toolbar Excel */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3 rounded border border-slate-300 shadow-sm">
               <div className="flex items-center gap-3">
@@ -306,12 +329,33 @@ export default function ServicesDashboard() {
                   </p>
                 </div>
               </div>
-              
-              <div className="flex flex-wrap items-center gap-2">
-                
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+
+                {/* Ricerca parte di descrizione su TUTTE le descrizioni nel DB */}
+                <div className="relative flex items-center flex-1 sm:flex-initial min-w-[220px]">
+                  <input
+                    type="text"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-sky-600 rounded pl-2.5 pr-7 py-1.5 text-xs text-slate-800 outline-none shadow-xs"
+                    placeholder="Cerca parte di descrizione (tutto il DB)..."
+                    value={descriptionSearchQuery}
+                    onChange={(e) => setDescriptionSearchQuery(e.target.value)}
+                  />
+                  {descriptionSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionSearchQuery('')}
+                      title="Pulisci ricerca descrizione"
+                      className="absolute right-2 text-slate-400 hover:text-slate-700 text-xs"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
                 {/* Menu a Scomparsa "Cliente" */}
                 <div className="relative" ref={clientMenuRef}>
-                  <button 
+                  <button
                     onClick={() => setShowClientMenu(!showClientMenu)}
                     className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded border border-slate-300 text-xs font-medium shadow-xs"
                   >
@@ -321,15 +365,15 @@ export default function ServicesDashboard() {
 
                   {showClientMenu && (
                     <div className="absolute right-0 mt-1 w-72 bg-white border border-slate-300 rounded shadow-lg p-2 z-50 space-y-2">
-                      <button 
+                      <button
                         onClick={() => { setSelectedClientId('ALL'); setShowClientMenu(false); setClientFilterSearch(''); }}
                         className="w-full text-left px-2 py-1 text-xs text-emerald-700 font-bold hover:bg-emerald-50 rounded border border-emerald-200 text-center"
                       >
                         Mostra Tutti i Clienti
                       </button>
-                      
-                      <input 
-                        type="text" 
+
+                      <input
+                        type="text"
                         className="w-full bg-white border border-slate-300 rounded p-1.5 text-slate-800 text-xs outline-none focus:border-emerald-600"
                         placeholder="Cerca cliente..."
                         value={clientFilterSearch}
@@ -338,7 +382,7 @@ export default function ServicesDashboard() {
 
                       <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
                         {filteredClientsList.map(client => (
-                          <div 
+                          <div
                             key={client.id}
                             onClick={() => { setSelectedClientId(client.id); setShowClientMenu(false); setClientFilterSearch(''); }}
                             className="p-1.5 hover:bg-slate-100 cursor-pointer text-xs text-slate-700 truncate"
@@ -357,7 +401,7 @@ export default function ServicesDashboard() {
 
                 {/* Menu a Scomparsa "Ricerca" CPA */}
                 <div className="relative" ref={cpaSearchMenuRef}>
-                  <button 
+                  <button
                     onClick={() => setShowCpaSearchMenu(!showCpaSearchMenu)}
                     className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 rounded border border-slate-300 text-xs font-medium shadow-xs"
                   >
@@ -367,15 +411,15 @@ export default function ServicesDashboard() {
 
                   {showCpaSearchMenu && (
                     <div className="absolute right-0 mt-1 w-80 bg-white border border-slate-300 rounded shadow-lg p-2 z-50 space-y-2">
-                      <button 
+                      <button
                         onClick={() => { setSelectedCpaFilter('ALL'); setShowCpaSearchMenu(false); }}
                         className="w-full text-left px-2 py-1 text-xs text-emerald-700 font-bold hover:bg-emerald-50 rounded border border-emerald-200 text-center"
                       >
                         Mostra Tutti i Codici CPA
                       </button>
-                      
-                      <input 
-                        type="text" 
+
+                      <input
+                        type="text"
                         className="w-full bg-white border border-slate-300 rounded p-1.5 text-slate-800 text-xs outline-none focus:border-emerald-600 font-mono"
                         placeholder="Cerca codice o descrizione..."
                         value={cpaMenuSearchQuery}
@@ -384,7 +428,7 @@ export default function ServicesDashboard() {
 
                       <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
                         {filteredCpaSearchMenu.map(item => (
-                          <div 
+                          <div
                             key={item.code}
                             onClick={() => { setSelectedCpaFilter(item.code); setShowCpaSearchMenu(false); }}
                             className="p-1.5 hover:bg-slate-100 cursor-pointer text-xs"
@@ -401,7 +445,7 @@ export default function ServicesDashboard() {
                   )}
                 </div>
 
-                <button 
+                <button
                   onClick={openInsertModal}
                   className="flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 rounded font-semibold text-xs shadow-xs transition-colors"
                 >
@@ -424,7 +468,7 @@ export default function ServicesDashboard() {
                   )}
                 </div>
 
-                <textarea 
+                <textarea
                   rows={5}
                   className="w-full bg-slate-50 border border-slate-300 rounded p-3 text-slate-800 text-xs focus:bg-white focus:border-emerald-600 outline-none"
                   placeholder="Inserisci note univoche associate a questo cliente..."
@@ -446,6 +490,111 @@ export default function ServicesDashboard() {
             )}
 
           </div>
+
+          {/* TABELLA ESTRATTA PER RICERCA DESCRIZIONE (SU TUTTO IL DB) */}
+          {isExtractingByDescription && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-xs font-bold text-sky-800 uppercase tracking-wider flex items-center gap-2">
+                  <span>🔵 TABELLA ESTRATTA PER DESCRIZIONE</span>
+                  <span className="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded border border-sky-300 normal-case font-mono">
+                    &ldquo;{descriptionSearchQuery.trim()}&rdquo; (tutto il DB)
+                  </span>
+                </h2>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500 font-mono">Righe: {extractedServices.length}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDescriptionSearchQuery('')}
+                    className="text-xs bg-white hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded border border-slate-300 shadow-xs transition-colors font-medium"
+                  >
+                    Chiudi estrazione ✕
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-white border border-sky-300 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse font-sans text-xs">
+                    <thead>
+                      <tr className="bg-sky-100 border-b border-sky-300 text-slate-800 font-semibold uppercase tracking-wider">
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Tipo</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-1/6">Cliente</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-1/6">Cliente / Fornitore</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200">Descrizione Servizio</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-28 text-center">Codice CPA</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Erogazione</th>
+                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Incasso</th>
+                        <th className="py-1.5 px-3 text-center w-20">Azione</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {extractedServices.map((item, idx) => {
+                        const isSelected = activeRowId === item.id
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() => handleToggleActiveRow(item.id)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-sky-200/80 ring-1 ring-inset ring-sky-500 border-l-4 border-l-sky-700 font-medium'
+                                : `${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-sky-50/60`
+                            }`}
+                          >
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold">
+                              {item.isvendor ? (
+                                <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] border border-amber-300">
+                                  Acquisto
+                                </span>
+                              ) : (
+                                <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] border border-emerald-300">
+                                  Vendita
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
+                              {item.clients?.name || 'Sconosciuto'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
+                              {item.thirdpartyname || '-'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700" title={item.servicedescription}>
+                              {item.servicedescription}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
+                              {item.cpacode}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.delivery}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.collectiontype}
+                            </td>
+                            <td className="py-1 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); openEditModal(item) }}
+                                className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
+                              >
+                                Modifica
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                      {extractedServices.length === 0 && (
+                        <tr>
+                          <td colSpan="8" className="py-4 text-center text-slate-400 italic">
+                            Nessun servizio trovato con questa porzione di descrizione in tutto il database.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* SEZIONE VENDITE */}
           <div className="space-y-1.5">
@@ -483,39 +632,48 @@ export default function ServicesDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {salesServices.map((item, idx) => (
-                        <tr 
-                          key={item.id} 
-                          className={`${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-emerald-50/50 transition-colors`}
-                        >
-                          <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
-                            {item.clients?.name || 'Sconosciuto'}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
-                            {item.thirdpartyname || '-'}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-600 truncate max-w-md" title={item.servicedescription}>
-                            {item.servicedescription}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
-                            {item.cpacode}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                            {item.delivery}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                            {item.collectiontype}
-                          </td>
-                          <td className="py-1 px-2 text-center">
-                            <button 
-                              onClick={() => openEditModal(item)}
-                              className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
-                            >
-                              Modifica
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {salesServices.map((item, idx) => {
+                        const isSelected = activeRowId === item.id
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() => handleToggleActiveRow(item.id)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-amber-100 ring-1 ring-inset ring-amber-400 border-l-4 border-l-amber-600 font-medium'
+                                : `${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-emerald-50/50`
+                            }`}
+                          >
+                            <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
+                              {item.clients?.name || 'Sconosciuto'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
+                              {item.thirdpartyname || '-'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-600 truncate max-w-md" title={item.servicedescription}>
+                              {item.servicedescription}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
+                              {item.cpacode}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.delivery}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.collectiontype}
+                            </td>
+                            <td className="py-1 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); openEditModal(item) }}
+                                className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
+                              >
+                                Modifica
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
                       {salesServices.length === 0 && (
                         <tr>
                           <td colSpan="7" className="py-4 text-center text-slate-400 italic">
@@ -566,39 +724,48 @@ export default function ServicesDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {purchaseServices.map((item, idx) => (
-                        <tr 
-                          key={item.id} 
-                          className={`${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-amber-50/50 transition-colors`}
-                        >
-                          <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
-                            {item.clients?.name || 'Sconosciuto'}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
-                            {item.thirdpartyname || '-'}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-600 truncate max-w-md" title={item.servicedescription}>
-                            {item.servicedescription}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
-                            {item.cpacode}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                            {item.delivery}
-                          </td>
-                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                            {item.collectiontype}
-                          </td>
-                          <td className="py-1 px-2 text-center">
-                            <button 
-                              onClick={() => openEditModal(item)}
-                              className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
-                            >
-                              Modifica
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {purchaseServices.map((item, idx) => {
+                        const isSelected = activeRowId === item.id
+                        return (
+                          <tr
+                            key={item.id}
+                            onClick={() => handleToggleActiveRow(item.id)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-amber-100 ring-1 ring-inset ring-amber-400 border-l-4 border-l-amber-600 font-medium'
+                                : `${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-amber-50/50`
+                            }`}
+                          >
+                            <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
+                              {item.clients?.name || 'Sconosciuto'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
+                              {item.thirdpartyname || '-'}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-600 truncate max-w-md" title={item.servicedescription}>
+                              {item.servicedescription}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
+                              {item.cpacode}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.delivery}
+                            </td>
+                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                              {item.collectiontype}
+                            </td>
+                            <td className="py-1 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); openEditModal(item) }}
+                                className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
+                              >
+                                Modifica
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
                       {purchaseServices.length === 0 && (
                         <tr>
                           <td colSpan="7" className="py-4 text-center text-slate-400 italic">
@@ -619,7 +786,7 @@ export default function ServicesDashboard() {
         {isModalOpen && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50 overflow-y-auto">
             <div className="bg-white border border-slate-400 rounded shadow-2xl max-w-lg w-full space-y-4 p-5">
-              
+
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
                   {isEditMode ? '✏️ Modifica Scheda Servizio' : '➕ Nuova Scheda Servizio'}
@@ -628,12 +795,12 @@ export default function ServicesDashboard() {
               </div>
 
               <form onSubmit={handleSaveService} className="space-y-3 text-xs">
-                
+
                 <div className="grid grid-cols-2 gap-3">
                   {/* Selezione Cliente */}
                   <div className="relative" ref={formClientRef}>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">CLIENTE *</label>
-                    <input 
+                    <input
                       type="text"
                       className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none"
                       value={formClientSearch}
@@ -649,7 +816,7 @@ export default function ServicesDashboard() {
                     {showFormClientDropdown && (
                       <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded shadow-lg max-h-40 overflow-y-auto z-[100] divide-y divide-slate-100">
                         {filteredFormClientsList.map(c => (
-                          <div 
+                          <div
                             key={c.id}
                             onClick={() => {
                               setClientId(c.id)
@@ -670,7 +837,7 @@ export default function ServicesDashboard() {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">CLIENTE/FORNITORE *</label>
-                    <input 
+                    <input
                       type="text"
                       className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none"
                       value={thirdPartyName}
@@ -683,7 +850,7 @@ export default function ServicesDashboard() {
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">TIPOLOGIA SERVIZIO *</label>
-                  <select 
+                  <select
                     className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none font-medium"
                     value={isVendor ? 'true' : 'false'}
                     onChange={(e) => setIsVendor(e.target.value === 'true')}
@@ -696,8 +863,8 @@ export default function ServicesDashboard() {
                 {/* Selezione Codice CPA */}
                 <div className="relative" ref={cpaRef}>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">CODICE CPA *</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none font-mono"
                     value={cpaSearchQuery}
                     onClick={() => setShowCpaDropdown(true)}
@@ -713,8 +880,8 @@ export default function ServicesDashboard() {
                   {showCpaDropdown && (
                     <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded shadow-lg max-h-48 overflow-y-auto z-[100] divide-y divide-slate-100">
                       {filteredCpaList.map((item) => (
-                        <div 
-                          key={item.code} 
+                        <div
+                          key={item.code}
                           onClick={() => handleSelectCpaItem(item)}
                           className="p-2 hover:bg-emerald-50 cursor-pointer flex justify-between items-center"
                         >
@@ -733,7 +900,7 @@ export default function ServicesDashboard() {
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">DESCRIZIONE SERVIZIO *</label>
-                  <textarea 
+                  <textarea
                     rows="2"
                     className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none"
                     value={serviceDescription}
@@ -746,7 +913,7 @@ export default function ServicesDashboard() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">EROGAZIONE (I / R) *</label>
-                    <select 
+                    <select
                       className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none font-medium"
                       value={delivery}
                       onChange={(e) => setDelivery(e.target.value)}
@@ -759,7 +926,7 @@ export default function ServicesDashboard() {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">INCASSO (A / B / X) *</label>
-                    <select 
+                    <select
                       className="w-full bg-slate-50 border border-slate-300 rounded p-2 text-slate-800 focus:bg-white focus:border-emerald-600 outline-none font-medium"
                       value={collectionType}
                       onChange={(e) => setCollectionType(e.target.value)}
@@ -773,15 +940,15 @@ export default function ServicesDashboard() {
                 </div>
 
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setIsModalOpen(false)}
                     className="px-3 py-1.5 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 font-medium transition-colors"
                   >
                     Annulla
                   </button>
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     className="px-4 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs transition-colors"
                   >
                     Salva
@@ -797,3 +964,4 @@ export default function ServicesDashboard() {
     </>
   )
 }
+
