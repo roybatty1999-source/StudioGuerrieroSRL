@@ -14,7 +14,8 @@ export default function ServicesDashboard() {
   // Riga evidenziata tramite clic del mouse
   const [activeRowId, setActiveRowId] = useState(null)
 
-  // Ricerca per porzione di descrizione su TUTTI i servizi nel DB
+  // Popup di estrazione per porzione di descrizione su TUTTI i servizi nel DB
+  const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
 
   // Filtro per Cliente selezionato ('ALL' oppure l'ID del cliente)
@@ -268,17 +269,18 @@ export default function ServicesDashboard() {
     client.name.toLowerCase().includes(formClientSearch.toLowerCase())
   )
 
-  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE (SU TUTTO IL DB) ---
+  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE (SU TUTTO IL DB, PER IL POPUP) ---
   const trimmedDescSearch = descriptionSearchQuery.trim().toLowerCase()
-  const isExtractingByDescription = trimmedDescSearch.length > 0
 
-  const extractedServices = isExtractingByDescription
+  const extractedServices = trimmedDescSearch.length > 0
     ? [...servicesList]
         .filter(s => (s.servicedescription || '').toLowerCase().includes(trimmedDescSearch))
         .sort((a, b) =>
           (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
         )
-    : []
+    : [...servicesList].sort((a, b) =>
+        (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
+      )
 
   // --- FILTRAGGIO GLOBALE SERVIZI ---
   let displayedServices = selectedClientId === 'ALL'
@@ -330,28 +332,16 @@ export default function ServicesDashboard() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-wrap items-center gap-2">
 
-                {/* Ricerca parte di descrizione su TUTTE le descrizioni nel DB */}
-                <div className="relative flex items-center flex-1 sm:flex-initial min-w-[220px]">
-                  <input
-                    type="text"
-                    className="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-sky-600 rounded pl-2.5 pr-7 py-1.5 text-xs text-slate-800 outline-none shadow-xs"
-                    placeholder="Cerca parte di descrizione (tutto il DB)..."
-                    value={descriptionSearchQuery}
-                    onChange={(e) => setDescriptionSearchQuery(e.target.value)}
-                  />
-                  {descriptionSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setDescriptionSearchQuery('')}
-                      title="Pulisci ricerca descrizione"
-                      className="absolute right-2 text-slate-400 hover:text-slate-700 text-xs"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
+                {/* Pulsante Popup Ricerca / Estrazione Descrizioni */}
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionModalOpen(true)}
+                  className="flex items-center gap-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 px-3 py-1.5 rounded border border-sky-300 text-xs font-semibold shadow-xs transition-colors"
+                >
+                  <span>🔍 Descrizione</span>
+                </button>
 
                 {/* Menu a Scomparsa "Cliente" */}
                 <div className="relative" ref={clientMenuRef}>
@@ -490,111 +480,6 @@ export default function ServicesDashboard() {
             )}
 
           </div>
-
-          {/* TABELLA ESTRATTA PER RICERCA DESCRIZIONE (SU TUTTO IL DB) */}
-          {isExtractingByDescription && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-bold text-sky-800 uppercase tracking-wider flex items-center gap-2">
-                  <span>🔵 TABELLA ESTRATTA PER DESCRIZIONE</span>
-                  <span className="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded border border-sky-300 normal-case font-mono">
-                    &ldquo;{descriptionSearchQuery.trim()}&rdquo; (tutto il DB)
-                  </span>
-                </h2>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-500 font-mono">Righe: {extractedServices.length}</span>
-                  <button
-                    type="button"
-                    onClick={() => setDescriptionSearchQuery('')}
-                    className="text-xs bg-white hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded border border-slate-300 shadow-xs transition-colors font-medium"
-                  >
-                    Chiudi estrazione ✕
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-white border border-sky-300 shadow-xs overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse font-sans text-xs">
-                    <thead>
-                      <tr className="bg-sky-100 border-b border-sky-300 text-slate-800 font-semibold uppercase tracking-wider">
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Tipo</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-1/6">Cliente</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-1/6">Cliente / Fornitore</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200">Descrizione Servizio</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-28 text-center">Codice CPA</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Erogazione</th>
-                        <th className="py-1.5 px-3 border-r border-sky-200 w-24 text-center">Incasso</th>
-                        <th className="py-1.5 px-3 text-center w-20">Azione</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {extractedServices.map((item, idx) => {
-                        const isSelected = activeRowId === item.id
-                        return (
-                          <tr
-                            key={item.id}
-                            onClick={() => handleToggleActiveRow(item.id)}
-                            className={`cursor-pointer transition-colors ${
-                              isSelected
-                                ? 'bg-sky-200/80 ring-1 ring-inset ring-sky-500 border-l-4 border-l-sky-700 font-medium'
-                                : `${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-sky-50/60`
-                            }`}
-                          >
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold">
-                              {item.isvendor ? (
-                                <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] border border-amber-300">
-                                  Acquisto
-                                </span>
-                              ) : (
-                                <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] border border-emerald-300">
-                                  Vendita
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
-                              {item.clients?.name || 'Sconosciuto'}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
-                              {item.thirdpartyname || '-'}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700" title={item.servicedescription}>
-                              {item.servicedescription}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
-                              {item.cpacode}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                              {item.delivery}
-                            </td>
-                            <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
-                              {item.collectiontype}
-                            </td>
-                            <td className="py-1 px-2 text-center">
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); openEditModal(item) }}
-                                className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
-                              >
-                                Modifica
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                      {extractedServices.length === 0 && (
-                        <tr>
-                          <td colSpan="8" className="py-4 text-center text-slate-400 italic">
-                            Nessun servizio trovato con questa porzione di descrizione in tutto il database.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* SEZIONE VENDITE */}
           <div className="space-y-1.5">
@@ -782,6 +667,146 @@ export default function ServicesDashboard() {
 
         </div>
 
+        {/* POPUP ESTRAZIONE DESCRIZIONI (SU TUTTO IL DB) */}
+        {isDescriptionModalOpen && (
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50">
+            <div className="bg-white border border-slate-400 rounded shadow-2xl max-w-6xl w-full max-h-[88vh] flex flex-col space-y-3 p-5">
+
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
+                    🔍 Estrazione Descrizioni (Tutto il Database)
+                  </h2>
+                  <span className="text-xs text-slate-500 font-mono">
+                    Righe: {extractedServices.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 text-sm px-2 py-0.5 rounded"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  className="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-sky-600 rounded px-3 py-2 text-xs text-slate-800 outline-none"
+                  placeholder="Digita parte di descrizione per estrarre da tutto il database..."
+                  value={descriptionSearchQuery}
+                  onChange={(e) => setDescriptionSearchQuery(e.target.value)}
+                />
+                {descriptionSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setDescriptionSearchQuery('')}
+                    className="px-3 py-2 rounded border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs font-medium shrink-0"
+                  >
+                    Pulisci
+                  </button>
+                )}
+              </div>
+
+              <div className="border border-slate-300 overflow-auto flex-1">
+                <table className="w-full text-left border-collapse font-sans text-xs">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-slate-200 border-b border-slate-300 text-slate-700 font-semibold uppercase tracking-wider">
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-24 text-center">Tipo</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-1/6">Cliente</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-1/6">Cliente / Fornitore</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300">Descrizione Servizio</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-28 text-center">Codice CPA</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-24 text-center">Erogazione</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-24 text-center">Incasso</th>
+                      <th className="py-1.5 px-3 text-center w-20">Azione</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {extractedServices.map((item, idx) => {
+                      const isSelected = activeRowId === item.id
+                      return (
+                        <tr
+                          key={item.id}
+                          onClick={() => handleToggleActiveRow(item.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-amber-100 ring-1 ring-inset ring-amber-400 border-l-4 border-l-amber-600 font-medium'
+                              : `${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-sky-50/60`
+                          }`}
+                        >
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold">
+                            {item.isvendor ? (
+                              <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] border border-amber-300">
+                                Acquisto
+                              </span>
+                            ) : (
+                              <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-[10px] border border-emerald-300">
+                                Vendita
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 font-medium text-slate-900 truncate">
+                            {item.clients?.name || 'Sconosciuto'}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700 font-semibold">
+                            {item.thirdpartyname || '-'}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700">
+                            {item.servicedescription}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-slate-800">
+                            {item.cpacode}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                            {item.delivery}
+                          </td>
+                          <td className="py-1.5 px-3 border-r border-slate-200 text-center font-semibold text-slate-700">
+                            {item.collectiontype}
+                          </td>
+                          <td className="py-1 px-2 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setIsDescriptionModalOpen(false)
+                                openEditModal(item)
+                              }}
+                              className="bg-slate-100 hover:bg-amber-100 text-amber-800 hover:text-amber-900 px-2 py-0.5 rounded border border-amber-300 text-[11px] font-medium transition-colors"
+                            >
+                              Modifica
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                    {extractedServices.length === 0 && (
+                      <tr>
+                        <td colSpan="8" className="py-6 text-center text-slate-400 italic">
+                          Nessun servizio trovato con questa porzione di descrizione in tutto il database.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionModalOpen(false)}
+                  className="px-4 py-1.5 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium"
+                >
+                  Chiudi
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
+
         {/* Modal Form Inserimento/Modifica Servizio Stile Dialog Excel */}
         {isModalOpen && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50 overflow-y-auto">
@@ -964,4 +989,3 @@ export default function ServicesDashboard() {
     </>
   )
 }
-
