@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import Head from 'next/head'
@@ -55,9 +56,8 @@ export default function ServicesDashboard() {
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
 
-  // Popup elenco univoco Codici CPA + Descrizione dai servizi
+  // Popup elenco Codici CPA + Descrizione agganciato alla tabella cpacodes
   const [isCpaSummaryModalOpen, setIsCpaSummaryModalOpen] = useState(false)
-  const [cpaSummaryScope, setCpaSummaryScope] = useState('FILTERED') // 'FILTERED' | 'ALL'
   const [cpaSummarySearch, setCpaSummarySearch] = useState('')
   const [copiedCpaSummary, setCopiedCpaSummary] = useState(false)
 
@@ -338,27 +338,21 @@ export default function ServicesDashboard() {
     )
   }
 
-  // --- ELENCO UNIVOCO CODICI CPA + DESCRIZIONE SUDDIVISO PER PARAGRAFI CPA 2008 ---
-  const cpaCatalogMap = new Map(
-    cpaDatabase.map(item => [item.code.trim(), item.description])
-  )
+  // --- CATALOGO CODICI CPA DA TABELLA `cpacodes` SUDDIVISO PER PARAGRAFI CPA 2008 ---
+  const cpaCatalogMap = new Map()
+  for (const item of cpaDatabase) {
+    const code = (item.code || '').trim()
+    if (!code || cpaCatalogMap.has(code)) continue
 
-  const sourceServicesForCpa = cpaSummaryScope === 'ALL' ? servicesList : displayedServices
-  const cpaSummaryMap = new Map()
-
-  for (const service of sourceServicesForCpa) {
-    const code = (service.cpacode || '').trim()
-    if (!code || cpaSummaryMap.has(code)) continue
-
-    cpaSummaryMap.set(code, {
+    cpaCatalogMap.set(code, {
       code,
-      description: cpaCatalogMap.get(code) || service.servicedescription || '-',
+      description: item.description || '-',
       section: getCpaSection(code)
     })
   }
 
   const trimmedCpaSummarySearch = cpaSummarySearch.trim().toLowerCase()
-  const filteredCpaSummaryItems = [...cpaSummaryMap.values()]
+  const filteredCpaSummaryItems = [...cpaCatalogMap.values()]
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }))
     .filter(item =>
       !trimmedCpaSummarySearch ||
@@ -812,7 +806,7 @@ export default function ServicesDashboard() {
 
         </div>
 
-        {/* POPUP ELENCO CODICI CPA + DESCRIZIONE SUDDIVISO PER PARAGRAFI CPA 2008 */}
+        {/* POPUP CATALOGO CODICI CPA + DESCRIZIONE (DA TABELLA `cpacodes`) */}
         {isCpaSummaryModalOpen && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50">
             <div className="bg-white border border-slate-400 rounded shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col space-y-3 p-5">
@@ -835,31 +829,10 @@ export default function ServicesDashboard() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setCpaSummaryScope('FILTERED')}
-                    className={`px-3 py-1.5 rounded border font-medium ${
-                      cpaSummaryScope === 'FILTERED'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
-                    }`}
-                  >
-                    Servizi filtrati ({currentSelectedClientName})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCpaSummaryScope('ALL')}
-                    className={`px-3 py-1.5 rounded border font-medium ${
-                      cpaSummaryScope === 'ALL'
-                        ? 'bg-emerald-700 text-white border-emerald-700'
-                        : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
-                    }`}
-                  >
-                    Tutti i servizi
-                  </button>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-500">
+                  Catalogo completo da tabella <span className="font-mono text-slate-700">cpacodes</span>
+                </span>
 
                 <button
                   type="button"
@@ -920,7 +893,7 @@ export default function ServicesDashboard() {
                     {cpaGroupedSections.length === 0 && (
                       <tr>
                         <td colSpan="2" className="py-6 text-center text-slate-400 italic">
-                          Nessun codice CPA trovato nei servizi selezionati.
+                          Nessun codice CPA trovato nella tabella cpacodes.
                         </td>
                       </tr>
                     )}
