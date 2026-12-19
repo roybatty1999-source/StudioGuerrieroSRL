@@ -18,6 +18,12 @@ export default function ServicesDashboard() {
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
 
+  // Popup elenco univoco Codici CPA + Descrizione dai servizi
+  const [isCpaSummaryModalOpen, setIsCpaSummaryModalOpen] = useState(false)
+  const [cpaSummaryScope, setCpaSummaryScope] = useState('FILTERED') // 'FILTERED' | 'ALL'
+  const [cpaSummarySearch, setCpaSummarySearch] = useState('')
+  const [copiedCpaSummary, setCopiedCpaSummary] = useState(false)
+
   // Filtro per Cliente selezionato ('ALL' oppure l'ID del cliente)
   const [selectedClientId, setSelectedClientId] = useState('ALL')
   const [showClientMenu, setShowClientMenu] = useState(false)
@@ -291,6 +297,50 @@ export default function ServicesDashboard() {
     displayedServices = displayedServices.filter(s => s.cpacode === selectedCpaFilter)
   }
 
+  // --- ELENCO UNIVOCO CODICI CPA + DESCRIZIONE DAI SERVIZI ---
+  const cpaCatalogMap = new Map(
+    cpaDatabase.map(item => [item.code.trim(), item.description])
+  )
+
+  const sourceServicesForCpa = cpaSummaryScope === 'ALL' ? servicesList : displayedServices
+  const cpaSummaryMap = new Map()
+
+  for (const service of sourceServicesForCpa) {
+    const code = (service.cpacode || '').trim()
+    if (!code) continue
+
+    const existing = cpaSummaryMap.get(code)
+    if (existing) {
+      existing.count += 1
+    } else {
+      cpaSummaryMap.set(code, {
+        code,
+        description: cpaCatalogMap.get(code) || service.servicedescription || '-',
+        count: 1
+      })
+    }
+  }
+
+  const trimmedCpaSummarySearch = cpaSummarySearch.trim().toLowerCase()
+  const cpaSummaryList = [...cpaSummaryMap.values()]
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }))
+    .filter(item =>
+      !trimmedCpaSummarySearch ||
+      item.code.toLowerCase().includes(trimmedCpaSummarySearch) ||
+      item.description.toLowerCase().includes(trimmedCpaSummarySearch)
+    )
+
+  async function handleCopyCpaSummary() {
+    const text = cpaSummaryList
+      .map(item => `${item.code}\t${item.description}`)
+      .join('\n')
+
+    if (!text) return
+    await navigator.clipboard.writeText(text)
+    setCopiedCpaSummary(true)
+    setTimeout(() => setCopiedCpaSummary(false), 2000)
+  }
+
   // Ordinamento alfabetico per Cliente/Fornitore (thirdpartyname)
   const sortedServices = [...displayedServices].sort((a, b) =>
     (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
@@ -333,6 +383,18 @@ export default function ServicesDashboard() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+
+                {/* Pulsante Elenco CPA + Descrizione */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCopiedCpaSummary(false)
+                    setIsCpaSummaryModalOpen(true)
+                  }}
+                  className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded border border-emerald-300 text-xs font-semibold shadow-xs transition-colors"
+                >
+                  <span>📋 Elenco CPA</span>
+                </button>
 
                 {/* Pulsante Popup Ricerca / Estrazione Descrizioni */}
                 <button
@@ -666,6 +728,131 @@ export default function ServicesDashboard() {
           </div>
 
         </div>
+
+        {/* POPUP ELENCO CODICI CPA + DESCRIZIONE */}
+        {isCpaSummaryModalOpen && (
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50">
+            <div className="bg-white border border-slate-400 rounded shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col space-y-3 p-5">
+
+              <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
+                    📋 Codici CPA e Descrizioni
+                  </h2>
+                  <span className="text-xs text-slate-500 font-mono">
+                    Codici: {cpaSummaryList.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCpaSummaryModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 text-sm px-2 py-0.5 rounded"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCpaSummaryScope('FILTERED')}
+                    className={`px-3 py-1.5 rounded border font-medium ${
+                      cpaSummaryScope === 'FILTERED'
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    Servizi filtrati ({currentSelectedClientName})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCpaSummaryScope('ALL')}
+                    className={`px-3 py-1.5 rounded border font-medium ${
+                      cpaSummaryScope === 'ALL'
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    Tutti i servizi
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyCpaSummary}
+                  className="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium"
+                >
+                  {copiedCpaSummary ? '✓ Copiato' : 'Copia elenco'}
+                </button>
+              </div>
+
+              <input
+                type="text"
+                autoFocus
+                className="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-600 rounded px-3 py-2 text-xs text-slate-800 outline-none"
+                placeholder="Filtra per codice CPA o descrizione..."
+                value={cpaSummarySearch}
+                onChange={(e) => setCpaSummarySearch(e.target.value)}
+              />
+
+              <div className="border border-slate-300 overflow-auto flex-1">
+                <table className="w-full text-left border-collapse font-sans text-xs">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="bg-slate-200 border-b border-slate-300 text-slate-700 font-semibold uppercase tracking-wider">
+                      <th className="py-1.5 px-3 border-r border-slate-300 w-36 text-center">Codice CPA</th>
+                      <th className="py-1.5 px-3 border-r border-slate-300">Descrizione</th>
+                      <th className="py-1.5 px-3 w-24 text-center">Servizi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {cpaSummaryList.map((item, idx) => (
+                      <tr
+                        key={item.code}
+                        onClick={() => {
+                          setSelectedCpaFilter(item.code)
+                          setIsCpaSummaryModalOpen(false)
+                        }}
+                        className={`cursor-pointer ${
+                          idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'
+                        } hover:bg-emerald-50/70`}
+                        title="Clicca per filtrare la dashboard su questo codice CPA"
+                      >
+                        <td className="py-1.5 px-3 border-r border-slate-200 text-center font-mono font-bold text-emerald-800">
+                          {item.code}
+                        </td>
+                        <td className="py-1.5 px-3 border-r border-slate-200 text-slate-700">
+                          {item.description}
+                        </td>
+                        <td className="py-1.5 px-3 text-center font-mono text-slate-600">
+                          {item.count}
+                        </td>
+                      </tr>
+                    ))}
+                    {cpaSummaryList.length === 0 && (
+                      <tr>
+                        <td colSpan="3" className="py-6 text-center text-slate-400 italic">
+                          Nessun codice CPA trovato nei servizi selezionati.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setIsCpaSummaryModalOpen(false)}
+                  className="px-4 py-1.5 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-medium"
+                >
+                  Chiudi
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
 
         {/* POPUP ESTRAZIONE DESCRIZIONI (SU TUTTO IL DB) */}
         {isDescriptionModalOpen && (
