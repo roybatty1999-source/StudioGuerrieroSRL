@@ -48,6 +48,9 @@ export default function ServicesDashboard() {
   // Riga evidenziata tramite clic del mouse
   const [activeRowId, setActiveRowId] = useState(null)
 
+  // Filtro globale per Descrizione (o parte di essa) nella schermata principale
+  const [mainDescriptionFilter, setMainDescriptionFilter] = useState('')
+
   // Popup di estrazione per porzione di descrizione su TUTTI i servizi nel DB
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
@@ -306,7 +309,7 @@ export default function ServicesDashboard() {
     client.name.toLowerCase().includes(formClientSearch.toLowerCase())
   )
 
-  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE ---
+  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE (POPUP) ---
   const trimmedDescSearch = descriptionSearchQuery.trim().toLowerCase()
 
   const extractedServices = trimmedDescSearch.length > 0
@@ -326,6 +329,13 @@ export default function ServicesDashboard() {
 
   if (selectedCpaFilter !== 'ALL') {
     displayedServices = displayedServices.filter(s => s.cpacode === selectedCpaFilter)
+  }
+
+  const trimmedMainDescFilter = mainDescriptionFilter.trim().toLowerCase()
+  if (trimmedMainDescFilter.length > 0) {
+    displayedServices = displayedServices.filter(s =>
+      (s.servicedescription || '').toLowerCase().includes(trimmedMainDescFilter)
+    )
   }
 
   // --- ELENCO UNIVOCO CODICI CPA + DESCRIZIONE SUDDIVISO PER PARAGRAFI CPA 2008 ---
@@ -425,11 +435,37 @@ export default function ServicesDashboard() {
                   <h1 className="text-xl font-bold text-slate-900 leading-tight">Gestione Servizi</h1>
                   <p className="text-slate-500 text-xs">
                     Filtri attivi: <span className="font-semibold text-slate-700">{currentSelectedClientName}</span> | CPA: <span className="font-semibold text-slate-700">{currentSelectedCpaName}</span>
+                    {trimmedMainDescFilter.length > 0 && (
+                      <>
+                        {' '}| Descrizione: <span className="font-semibold text-slate-700">&ldquo;{mainDescriptionFilter.trim()}&rdquo;</span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+
+                {/* Campo di ricerca diretta per Descrizione o parte di essa */}
+                <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    className="w-48 sm:w-56 bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-600 rounded px-2.5 py-1.5 pr-6 text-xs text-slate-800 outline-none shadow-xs"
+                    placeholder="Cerca descrizione..."
+                    value={mainDescriptionFilter}
+                    onChange={(e) => setMainDescriptionFilter(e.target.value)}
+                  />
+                  {mainDescriptionFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setMainDescriptionFilter('')}
+                      className="absolute right-1.5 text-slate-400 hover:text-slate-700 text-xs px-0.5"
+                      title="Pulisci ricerca descrizione"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
 
                 {/* Pulsante Elenco CPA + Descrizione */}
                 <button
