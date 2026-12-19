@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import Head from 'next/head'
@@ -49,10 +48,10 @@ export default function ServicesDashboard() {
   // Riga evidenziata tramite clic del mouse
   const [activeRowId, setActiveRowId] = useState(null)
 
-  // Filtro globale per Descrizione (o parte di essa) nella schermata principale
+  // Filtro globale per Descrizione o Cliente/Fornitore nella schermata principale
   const [mainDescriptionFilter, setMainDescriptionFilter] = useState('')
 
-  // Popup di estrazione per porzione di descrizione su TUTTI i servizi nel DB
+  // Popup di estrazione per porzione di descrizione o cliente/fornitore su TUTTI i servizi nel DB
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = useState(false)
   const [descriptionSearchQuery, setDescriptionSearchQuery] = useState('')
 
@@ -309,12 +308,15 @@ export default function ServicesDashboard() {
     client.name.toLowerCase().includes(formClientSearch.toLowerCase())
   )
 
-  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE (POPUP) ---
+  // --- ESTRAZIONE GLOBALE PER PARTE DI DESCRIZIONE O CLIENTE/FORNITORE (POPUP) ---
   const trimmedDescSearch = descriptionSearchQuery.trim().toLowerCase()
 
   const extractedServices = trimmedDescSearch.length > 0
     ? [...servicesList]
-        .filter(s => (s.servicedescription || '').toLowerCase().includes(trimmedDescSearch))
+        .filter(s =>
+          (s.servicedescription || '').toLowerCase().includes(trimmedDescSearch) ||
+          (s.thirdpartyname || '').toLowerCase().includes(trimmedDescSearch)
+        )
         .sort((a, b) =>
           (a.thirdpartyname || '').localeCompare(b.thirdpartyname || '', undefined, { sensitivity: 'base' })
         )
@@ -334,7 +336,8 @@ export default function ServicesDashboard() {
   const trimmedMainDescFilter = mainDescriptionFilter.trim().toLowerCase()
   if (trimmedMainDescFilter.length > 0) {
     displayedServices = displayedServices.filter(s =>
-      (s.servicedescription || '').toLowerCase().includes(trimmedMainDescFilter)
+      (s.servicedescription || '').toLowerCase().includes(trimmedMainDescFilter) ||
+      (s.thirdpartyname || '').toLowerCase().includes(trimmedMainDescFilter)
     )
   }
 
@@ -431,7 +434,7 @@ export default function ServicesDashboard() {
                     Filtri attivi: <span className="font-semibold text-slate-700">{currentSelectedClientName}</span> | CPA: <span className="font-semibold text-slate-700">{currentSelectedCpaName}</span>
                     {trimmedMainDescFilter.length > 0 && (
                       <>
-                        {' '}| Descrizione: <span className="font-semibold text-slate-700">&ldquo;{mainDescriptionFilter.trim()}&rdquo;</span>
+                        {' '}| Ricerca: <span className="font-semibold text-slate-700">&ldquo;{mainDescriptionFilter.trim()}&rdquo;</span>
                       </>
                     )}
                   </p>
@@ -440,12 +443,12 @@ export default function ServicesDashboard() {
 
               <div className="flex flex-wrap items-center gap-2">
 
-                {/* Campo di ricerca diretta per Descrizione o parte di essa */}
+                {/* Campo di ricerca diretta per Descrizione o Cliente/Fornitore */}
                 <div className="relative flex items-center">
                   <input
                     type="text"
-                    className="w-48 sm:w-56 bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-600 rounded px-2.5 py-1.5 pr-6 text-xs text-slate-800 outline-none shadow-xs"
-                    placeholder="Cerca descrizione..."
+                    className="w-52 sm:w-64 bg-slate-50 focus:bg-white border border-slate-300 focus:border-emerald-600 rounded px-2.5 py-1.5 pr-6 text-xs text-slate-800 outline-none shadow-xs"
+                    placeholder="Cerca descrizione o cliente/fornitore..."
                     value={mainDescriptionFilter}
                     onChange={(e) => setMainDescriptionFilter(e.target.value)}
                   />
@@ -454,7 +457,7 @@ export default function ServicesDashboard() {
                       type="button"
                       onClick={() => setMainDescriptionFilter('')}
                       className="absolute right-1.5 text-slate-400 hover:text-slate-700 text-xs px-0.5"
-                      title="Pulisci ricerca descrizione"
+                      title="Pulisci ricerca"
                     >
                       ✕
                     </button>
@@ -473,7 +476,7 @@ export default function ServicesDashboard() {
                   <span>📋 Elenco CPA</span>
                 </button>
 
-                {/* Pulsante Popup Ricerca / Estrazione Descrizioni */}
+                {/* Pulsante Popup Ricerca / Estrazione Descrizioni e Cliente/Fornitore */}
                 <button
                   type="button"
                   onClick={() => setIsDescriptionModalOpen(true)}
@@ -915,7 +918,7 @@ export default function ServicesDashboard() {
           </div>
         )}
 
-        {/* POPUP ESTRAZIONE DESCRIZIONI (SU TUTTO IL DB) */}
+        {/* POPUP ESTRAZIONE DESCRIZIONI E CLIENTE/FORNITORE (SU TUTTO IL DB) */}
         {isDescriptionModalOpen && (
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 z-50">
             <div className="bg-white border border-slate-400 rounded shadow-2xl max-w-6xl w-full max-h-[88vh] flex flex-col space-y-3 p-5">
@@ -923,7 +926,7 @@ export default function ServicesDashboard() {
               <div className="flex justify-between items-center border-b border-slate-200 pb-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
-                    🔍 Estrazione Descrizioni (Tutto il Database)
+                    🔍 Estrazione Descrizioni / Cliente-Fornitore (Tutto il Database)
                   </h2>
                   <span className="text-xs text-slate-500 font-mono">
                     Righe: {extractedServices.length}
@@ -943,7 +946,7 @@ export default function ServicesDashboard() {
                   type="text"
                   autoFocus
                   className="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-sky-600 rounded px-3 py-2 text-xs text-slate-800 outline-none"
-                  placeholder="Digita parte di descrizione per estrarre da tutto il database..."
+                  placeholder="Digita parte di descrizione o cliente/fornitore per estrarre da tutto il database..."
                   value={descriptionSearchQuery}
                   onChange={(e) => setDescriptionSearchQuery(e.target.value)}
                 />
@@ -1033,7 +1036,7 @@ export default function ServicesDashboard() {
                     {extractedServices.length === 0 && (
                       <tr>
                         <td colSpan="8" className="py-6 text-center text-slate-400 italic">
-                          Nessun servizio trovato con questa porzione di descrizione in tutto il database.
+                          Nessun servizio trovato con questa descrizione o cliente/fornitore in tutto il database.
                         </td>
                       </tr>
                     )}
